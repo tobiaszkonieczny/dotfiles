@@ -6,12 +6,38 @@ saturation = 0.8  # all devices, >1 stronger, <1 softer
 
 keyboard_saturation = 1  # keyboard only, multiplied with saturation
 keyboard_gamma = 2.2  # higher = darker, more saturated low channels (less whitish)
+keyboard_blue_gamma = 0  # 0 = same as keyboard_gamma
 keyboard_red = 1  # white balance gains (0-1), calibrate with: leobog-rgb test ffffff
 keyboard_green = 0.9
 keyboard_blue = 0.75
 
-dock_saturation = 0.6  # dock only, multiplied with saturation
+dock_saturation = 1
 dock_gamma = 1.5
-dock_red = 1
-dock_green = 0.9
-dock_blue = 0.75
+dock_blue_gamma = 0  # 0 = same as dock_gamma; higher = less blue in pastels / greens, full blue kept
+dock_red = 1.0
+dock_green = 0.65
+dock_blue = 0.35
+dock_dim = 0.3
+
+# Hue-dependent correction (factors on top of the white balance above, 1 = no change).
+# warm_*: red / orange / purple / magenta colors, cool_*: cyan / blue colors,
+# green / yellow are in between. Grays are not affected, brightness stays the same.
+# Check a color with: leobog-rgb calc <color>   preview: leobog-rgb test <color>
+keyboard_warm_green = 1
+keyboard_warm_blue = 1
+keyboard_cool_green = 1
+keyboard_cool_blue = 1
+dock_warm_green = 1.0  # red / purple wallpaper still too blue -> lower
+dock_warm_blue = 0.5
+dock_cool_green = 0.7  # cyan too pale / not green enough -> raise
+dock_cool_blue = 0.5    # blue / cyan wallpaper too pale -> raise
+
+# Hue shift in degrees per base color (interpolated in between), applied first.
+# RGB green LEDs look teal: a negative green shift moves it towards yellow (adds red).
+# Something looks too blue -> negative shift for its base color, too yellow/red -> positive.
+dock_hue_red = -20
+dock_hue_yellow = 0
+dock_hue_green = -20
+dock_hue_cyan = 0
+dock_hue_blue = 0
+dock_hue_magenta = 0

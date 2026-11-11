@@ -28,6 +28,7 @@ Usage:
   leobog-rgb config dock_blue 0.7   other settings: see DEFAULTS (file ~/.config/leobog-rgb/config)
   leobog-rgb test ffffff            show a color without storing it (calibration), undo: save
   leobog-rgb theme                  apply the current Noctalia primary color
+  leobog-rgb calc [COLOR]           show the conversion per device (hue, gains, result)
   leobog-rgb off
   leobog-rgb find                   show which device and mode is used
 Colors are converted per device (saturation, gamma, white balance, brightness); --raw sends them unchanged.
@@ -207,11 +208,27 @@ def send_dock(path, r, g, b, level=4):
 
 # --- common ---------------------------------------------------------------
 
+RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+
+
+def sent_signature(path, rgb):
+    return f"{path} {' '.join(str(c) for c in rgb)}"
+
+
+def last_sent(kind):
+    """What was last sent to this device kind (by any leobog-rgb process), or None."""
+    try:
+        with open(os.path.join(RUNTIME_DIR, f"leobog-rgb.sent.{kind}")) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
 def apply(path, kind, rgb, persistent):
     """Send to one device. kind: 'wired' / 'dongle' (keyboard) or 'dock'."""
     # Serialize senders (hold daemon, hotkeys, Noctalia hook): interleaved
     # multi-report profile writes would corrupt each other.
-    lock_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "leobog-rgb.lock")
+    lock_path = os.path.join(RUNTIME_DIR, "leobog-rgb.lock")
     with open(lock_path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if kind == "dock":
@@ -219,9 +236,18 @@ def apply(path, kind, rgb, persistent):
         elif kind == "wired":
             send_wired(path, *rgb)
         elif persistent:
+            # The keyboard blanks while the 27-report profile (~0.5 s) is uploaded:
+            # cover it with the instant live color (lasts ~1 s), then once more at the end.
+            write_reports(path, [build_live(*rgb)])
             write_reports(path, build_profile(*rgb), delay=0.02)
+            write_reports(path, [build_live(*rgb)])
         else:
             write_reports(path, [build_live(*rgb)])
+        if persistent or kind in ("dock", "wired"):
+            # shared record so the hold daemon does not upload the same color again
+            # (every dongle profile upload blanks the keyboard for ~0.5 s)
+            with open(os.path.join(RUNTIME_DIR, f"leobog-rgb.sent.{kind}"), "w") as f:
+                f.write(sent_signature(path, rgb))
 
 
 def find_all():
@@ -258,18 +284,79 @@ DEFAULTS = {
     # drift towards blue/purple. Calibrate with `leobog-rgb test ffffff`.
     "keyboard_saturation": 1.0,  # per device, multiplied with saturation
     "keyboard_gamma": 2.2,
+    "keyboard_blue_gamma": 0.0,  # 0 = same as keyboard_gamma
     "keyboard_red": 1.0,
     "keyboard_green": 0.9,
     "keyboard_blue": 0.75,
     "dock_saturation": 0.7,  # muted, a subtle accent
+    "dock_blue_gamma": 0.0,  # 0 = same as dock_gamma; higher cuts small blue amounts (pastels)
     "dock_gamma": 1.8,
     "dock_red": 1.0,
     "dock_green": 0.9,
     "dock_blue": 0.65,
+    # Extra dimming below the dock's lowest hardware level (multiplies the color values).
+    # Too low (< ~0.3) brings back the blue drift: the red LED barely lights at small values.
+    "dock_dim": 1.0,
+    # Hue-dependent correction on top of the white balance (factors, 1 = no change).
+    # warm_*: red / orange / purple / magenta colors, cool_*: cyan / blue colors;
+    # colors in between are interpolated, grays are not affected (scaled by saturation).
+    # Only the channel ratio changes, the brightness stays the same.
+    # Hue shift in degrees per base color, interpolated in between (- = towards red/yellow
+    # side counter-clockwise, + = clockwise). RGB green LEDs look teal: green -15 moves it
+    # towards yellow, i.e. adds some red.
+    "keyboard_hue_red": 0.0,
+    "keyboard_hue_yellow": 0.0,
+    "keyboard_hue_green": 0.0,
+    "keyboard_hue_cyan": 0.0,
+    "keyboard_hue_blue": 0.0,
+    "keyboard_hue_magenta": 0.0,
+    "dock_hue_red": 0.0,
+    "dock_hue_yellow": 0.0,
+    "dock_hue_green": -15.0,
+    "dock_hue_cyan": 0.0,
+    "dock_hue_blue": 0.0,
+    "dock_hue_magenta": 0.0,
+    "keyboard_warm_green": 1.0,
+    "keyboard_warm_blue": 1.0,
+    "keyboard_cool_green": 1.0,
+    "keyboard_cool_blue": 1.0,
+    "dock_warm_green": 0.85,
+    "dock_warm_blue": 0.7,
+    "dock_cool_green": 1.15,
+    "dock_cool_blue": 1.4,
 }
 
+# Coolness per hue (degrees): 0 = warm, 1 = cool, linear in between
+HUE_COOLNESS = ((0, 0.0), (40, 0.0), (60, 0.25), (120, 0.5), (170, 1.0), (240, 1.0),
+                (275, 0.3), (300, 0.0), (360, 0.0))
 
-def load_config():
+
+HUE_ANCHORS = (("red", 0), ("yellow", 60), ("green", 120), ("cyan", 180), ("blue", 240),
+               ("magenta", 300), ("red", 360))
+
+
+def shift_hue(h, cfg, dev):
+    """Apply the per-base-color hue shift (h in 0..1)."""
+    deg = (h * 360) % 360
+    for (n0, h0), (n1, h1) in zip(HUE_ANCHORS, HUE_ANCHORS[1:]):
+        if h0 <= deg <= h1:
+            o0, o1 = cfg[f"{dev}_hue_{n0}"], cfg[f"{dev}_hue_{n1}"]
+            offset = o0 + (o1 - o0) * (deg - h0) / (h1 - h0)
+            return ((deg + offset) % 360) / 360
+    return h
+
+
+def hue_coolness(h):
+    """h in 0..1 (colorsys) -> coolness 0..1."""
+    deg = (h * 360) % 360
+    for (h0, c0), (h1, c1) in zip(HUE_COOLNESS, HUE_COOLNESS[1:]):
+        if h0 <= deg <= h1:
+            return c0 + (c1 - c0) * (deg - h0) / (h1 - h0)
+    return 0.0
+
+
+def load_config(warn=False):
+    """Defaults + CONFIG_FILE + brightness state. warn=True reports bad lines on stderr."""
     cfg = dict(DEFAULTS)
     try:
         with open(CONFIG_FILE) as f:
@@ -280,7 +367,11 @@ def load_config():
                     try:
                         cfg[key] = float(value.split("#")[0])
                     except ValueError:
-                        pass
+                        if warn:
+                            print(f"config: bad value for {key}: {value.split('#')[0].strip()!r}, "
+                                  f"using default {DEFAULTS[key]:g}", file=sys.stderr)
+                elif sep and warn and key and not key.startswith("#") and key not in cfg:
+                    print(f"config: unknown setting {key!r} (ignored)", file=sys.stderr)
     except OSError:
         pass
     try:
@@ -319,20 +410,41 @@ def save_setting(key, value):
         f.writelines(lines)
 
 
+def color_gains(h, s, cfg, dev):
+    """White balance gains, adjusted by hue (warm/cool) and weighted by saturation."""
+    gains = [cfg[f"{dev}_{ch}"] for ch in ("red", "green", "blue")]
+    cool = hue_coolness(h)
+    for i, ch in ((1, "green"), (2, "blue")):
+        factor = cfg[f"{dev}_warm_{ch}"] * (1 - cool) + cfg[f"{dev}_cool_{ch}"] * cool
+        gains[i] *= 1 + (factor - 1) * s  # grays (s = 0) keep the plain white balance
+    return gains, cool
+
+
 def to_led(rgb, cfg, kind):
     """Convert a screen (sRGB) color to LED values for one device:
-    saturation, gamma, white balance, brightness."""
+    saturation, gamma, white balance (hue dependent), brightness."""
     if rgb == (0, 0, 0):
         return rgb
     dev = "dock" if kind == "dock" else "keyboard"
     h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
     s = min(1.0, s * cfg["saturation"] * cfg[f"{dev}_saturation"])
-    lin = [c ** cfg[f"{dev}_gamma"] for c in colorsys.hsv_to_rgb(h, s, v)]
-    gains = [cfg[f"{dev}_{ch}"] for ch in ("red", "green", "blue")]
+    h = shift_hue(h, cfg, dev)
+    # Separate gamma for blue: the blue LED is very strong at low values, so a small blue
+    # share (pastels, greens) dominates; a higher gamma cuts it but keeps full blue.
+    gammas = [cfg[f"{dev}_gamma"]] * 2 + [cfg[f"{dev}_blue_gamma"] or cfg[f"{dev}_gamma"]]
+    lin = [c ** g for c, g in zip(colorsys.hsv_to_rgb(h, s, v), gammas)]
+    plain = [c * cfg[f"{dev}_{ch}"] for c, ch in zip(lin, ("red", "green", "blue"))]
+    gains, _ = color_gains(h, s, cfg, dev)
+    corrected = [c * g for c, g in zip(lin, gains)]
+    # keep the brightness of the plain white-balanced color, change only the ratio
+    if max(corrected) > 0:
+        norm = max(plain) / max(corrected)
+        gains = [g * norm for g in gains]
     brightness = max(0.0, min(100.0, cfg["brightness"]))
     if dev == "dock":
         # full color values + hardware level as a 4th element, see dock_level()
-        out = [max(0, min(255, round(c * g * 255))) for c, g in zip(lin, gains)]
+        dim = max(0.0, min(1.0, cfg["dock_dim"]))
+        out = [max(0, min(255, round(c * g * dim * 255))) for c, g in zip(lin, gains)]
         return (*out, dock_level(brightness))
     scale = brightness / 100
     return tuple(max(0, min(255, round(c * g * scale * 255))) for c, g in zip(lin, gains))
@@ -398,8 +510,8 @@ def hold_loop(interval):
             try:
                 if kind == "wired":
                     apply(path, kind, rgb, persistent=False)
-                elif last.get(kind) != (path, rgb):
-                    if kind == "dongle":
+                elif last_sent(kind) != sent_signature(path, rgb):
+                    if kind == "dongle" and "dongle" not in last:
                         time.sleep(1.0)  # let the keyboard settle after a cable unplug
                     apply(path, kind, rgb, persistent=True)
             except OSError:
@@ -424,6 +536,8 @@ def main():
     p.add_argument("color")
     p.add_argument("--raw", action="store_true")
     sub.add_parser("theme", help="apply the current Noctalia primary color")
+    p = sub.add_parser("calc", help="show how a color is converted (default: theme color)")
+    p.add_argument("color", nargs="?")
     p = sub.add_parser("hold")
     p.add_argument("--interval", type=float, default=0.7)
     p = sub.add_parser("brightness", help="show or set brightness in percent: 30, +10, -10")
@@ -435,7 +549,20 @@ def main():
     sub.add_parser("find")
     args = ap.parse_args()
 
-    cfg = load_config()
+    cfg = load_config(warn=True)
+    if args.cmd == "calc":
+        src = args.color or open(os.path.expanduser("~/.cache/leobog-rgb/primary")).read()
+        rgb = parse_hex(src)
+        h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+        print("#%02x%02x%02x  hue %d deg, saturation %.2f" % (*rgb, h * 360, s))
+        for kind in ("keyboard", "dock"):
+            s_dev = min(1.0, s * cfg["saturation"] * cfg[f"{kind}_saturation"])
+            gains, cool = color_gains(h, s_dev, cfg, kind)
+            led = to_led(rgb, cfg, kind)
+            extra = f", level {led[3]}" if len(led) > 3 else ""
+            print(f"  {kind:8s} coolness {cool:.2f}  gains R {gains[0]:.2f} G {gains[1]:.2f} B {gains[2]:.2f}"
+                  "  -> #%02x%02x%02x%s" % (*led[:3], extra))
+        return 0
     if args.cmd in ("brightness", "config"):
         key, value = ("brightness", args.value) if args.cmd == "brightness" else (args.key, args.value)
         if key is None:
