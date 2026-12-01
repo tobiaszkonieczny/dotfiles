@@ -3,6 +3,15 @@ input_path = '~/.config/noctalia/templates/terminal-sequences'
 output_path = '~/.cache/terminal-sequences'
 post_hook = 'tee /dev/pts/[0-9]* < ~/.cache/terminal-sequences'
 
+# ANSI black (color0) = terminal background, loaded after the builtin kitty/foot themes
+[theme.templates.user.kitty_overrides]
+input_path  = "~/.config/noctalia/templates/kitty-overrides.conf"
+output_path = "~/.config/kitty/themes/noctalia-overrides.conf"
+
+[theme.templates.user.foot_overrides]
+input_path  = "~/.config/noctalia/templates/foot-overrides"
+output_path = "~/.config/foot/themes/noctalia-overrides"
+
 [theme.templates.user.spotifast]
 input_path = "~/.config/noctalia/templates/spotifast.json"
 # Must be a regular file: Spotifast ignores symlinks in its themes folder
@@ -31,3 +40,27 @@ output_path = "$XDG_CONFIG_HOME/zed/themes/noctalia-vivid.json"
 input_path  = "~/.config/noctalia/templates/leobog-color"
 output_path = "~/.cache/leobog-rgb/primary"
 post_hook   = "~/.local/bin/leobog-rgb save \"$(cat ~/.cache/leobog-rgb/primary)\""
+
+# Live GTK3 recolor (Thunar, Helium in GTK mode): running GTK3 apps never re-read
+# ~/.config/gtk-3.0/gtk.css, only theme files when the theme name changes. So the palette is
+# imported by user copies of adw-gtk3(-dark) that shadow the system ones, and the hook below
+# (after the builtin gtk3 hook) drops the stale import from gtk.css and blinks the theme name.
+[theme.templates.user.gtk3_theme_dark]
+input_path  = "~/.config/noctalia/templates/adw-gtk3-dark.css"
+output_path = "~/.local/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css"
+
+[theme.templates.user.gtk3_theme_light]
+input_path  = "~/.config/noctalia/templates/adw-gtk3.css"
+output_path = "~/.local/share/themes/adw-gtk3/gtk-3.0/gtk.css"
+# The comment keeps "noctalia.css" in gtk.css, so the builtin hook does not add the import back
+post_hook   = '''
+sleep 1
+# GTK3 prefers gtk-dark.css from any theme dir (prefer-dark is set), so shadow that one too
+for d in ~/.local/share/themes/adw-gtk3 ~/.local/share/themes/adw-gtk3-dark; do
+  sed 's|/gtk-3.0/gtk.css")|/gtk-3.0/gtk-dark.css")|' "$d/gtk-3.0/gtk.css" > "$d/gtk-3.0/gtk-dark.css"
+done
+sed -i 's|^@import url("noctalia.css");|/* noctalia.css: imported by ~/.local/share/themes/adw-gtk3*, live reload */|' ~/.config/gtk-3.0/gtk.css
+t=$(gsettings get org.gnome.desktop.interface gtk-theme)
+gsettings set org.gnome.desktop.interface gtk-theme ''
+gsettings set org.gnome.desktop.interface gtk-theme "$t"
+'''
