@@ -1,0 +1,3 @@
+# ANSI black = terminal background (see kitty-overrides.conf)
+[colors-dark]
+regular0=1a1111

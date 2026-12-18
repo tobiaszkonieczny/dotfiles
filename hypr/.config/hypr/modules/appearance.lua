@@ -15,7 +15,7 @@ hl.config({
     decoration = {
         rounding       = 20,
         rounding_power = 2,
-        dim_special = 0.0,
+        dim_special = 0.2,
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
 
@@ -48,6 +48,11 @@ hl.config({
 
     animations = {
         enabled = true,
+    },
+
+    render = {
+        -- Do not switch the monitor to HDR when a fullscreen app (e.g. mpv) requests a non-sRGB colorspace
+        cm_auto_hdr = 0,
     },
 })
 

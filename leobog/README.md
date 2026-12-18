@@ -19,6 +19,9 @@ systemctl --user enable --now leobog-rgb.service
 
 The keyboard must be in its **self-define (custom color)** lighting mode. The dock is switched to static mode automatically.
 
+**Tip:** the always-rainbow light under the volume knob is toggled with **Fn + Backspace**
+(not in the manual, not in the LEOBOG app).
+
 ## How it is wired up
 
 | Where | What |
@@ -36,6 +39,7 @@ leobog-rgb save '#ff8800'      # set a color (save without a color = restore the
 leobog-rgb brightness 30       # percent, also +10 / -10
 leobog-rgb config dock_saturation 0.5   # see the config file for all keys
 leobog-rgb test ffffff         # calibration color, not stored; back with: leobog-rgb theme
+leobog-rgb calc [COLOR]        # how a color is converted per device (hue, gains, result)
 leobog-rgb find                # which device / mode is used
 ```
 
@@ -43,7 +47,20 @@ Color tuning (gamma, white balance, saturation per device) lives in this module:
 `.config/leobog-rgb/config`, stowed to `~/.config/leobog-rgb/config`. Edit it here or with
 `leobog-rgb config <key> <value>`. Brightness changes all the time (hotkeys), so it is kept
 outside the repo in `~/.local/state/leobog-rgb/brightness`; the last color is in `~/.cache/leobog-rgb/last`.
-Colors are converted for LEDs (gamma + brightness) because LEDs are linear and make sRGB colors look whitish.
+
+### Color conversion (per device, in this order)
+
+1. saturation (`saturation` x `<device>_saturation`)
+2. hue shift per base color (`<device>_hue_red` ... `_magenta`, degrees) - RGB green LEDs look teal,
+   a negative green shift adds red
+3. gamma (`<device>_gamma`, separate `<device>_blue_gamma`) - LEDs are linear, sRGB colors look whitish
+   without it; the blue LED dominates at low values
+4. white balance (`<device>_red/green/blue`) adjusted by hue: `<device>_warm_*` for red/orange/purple,
+   `<device>_cool_*` for cyan/blue, interpolated in between, weighted by saturation
+5. brightness: global (hotkeys) x `<device>_brightness`; the dock uses its 5 hardware levels
+   (20% steps) and `dock_dim` to go below the lowest one
+
+Calibration: `leobog-rgb test ffffff` until white is neutral, then warm/cool colors (`test ff5070`, `test 40c0ff`).
 
 ## Protocol
 

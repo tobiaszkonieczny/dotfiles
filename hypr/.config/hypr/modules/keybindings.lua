@@ -1,17 +1,17 @@
 -- Keybindings
 
 -- Programs used below
-local terminal = "kitty -1"
+local terminal = "foot"
 local browser = "zen2"
 
 local mainMod = "SUPER"
 local ipc = "noctalia msg "
 
 hl.bind(mainMod .. " + Q",         hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd('kitty -1 zsh -c "fastfetch; exec zsh"'))
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd('foot zsh -c "fastfetch; exec zsh"'))
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + C",         hl.dsp.window.close())
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd('kitty -1 zsh -c "yazi; exec zsh"'))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd('foot zsh -c "yazi; exec zsh"'))
 hl.bind(mainMod .. " + T",         hl.dsp.exec_cmd("thunar"))
 hl.bind("SUPER + V", function()
   local w = hl.get_active_window()

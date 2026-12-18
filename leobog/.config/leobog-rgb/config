@@ -2,13 +2,21 @@
 # Edit here or with: leobog-rgb config <key> <value>  (applied immediately)
 # Brightness is not here: it lives in ~/.local/state/leobog-rgb/brightness (Super+F11/F12)
 
+# Brightness per device, relative to the global brightness (Super+F11/F12),
+# e.g. dock_brightness = 0.5 -> the dock is always half as bright as the keyboard.
+# 1 = keyboard on the dongle gets the live color every 0.7 s instead of a profile upload
+# (no ~0.5 s of dropped key presses on color changes; may cost some battery)
+keyboard_live = 1
+keyboard_brightness = 2
+dock_brightness = 1  # dock: picks the hardware level (5 steps), dock_dim dims further
+
 saturation = 0.8  # all devices, >1 stronger, <1 softer
 
 keyboard_saturation = 1  # keyboard only, multiplied with saturation
 keyboard_gamma = 2.2  # higher = darker, more saturated low channels (less whitish)
 keyboard_blue_gamma = 0  # 0 = same as keyboard_gamma
 keyboard_red = 1  # white balance gains (0-1), calibrate with: leobog-rgb test ffffff
-keyboard_green = 0.9
+keyboard_green = 1.0
 keyboard_blue = 0.75
 
 dock_saturation = 1

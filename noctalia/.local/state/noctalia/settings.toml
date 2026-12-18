@@ -1,10 +1,10 @@
-config_version = 16
+config_version = 20
 
 [bar]
 order = [ "default" ]
 
     [bar.default]
-    background_opacity = 0.84999998100101948
+    background_opacity = 0.8499999810010195
     capsule = true
     capsule_fill = "outline_variant"
     capsule_opacity = 0.29999999329447746
@@ -15,7 +15,7 @@ order = [ "default" ]
     margin_ends = 0
     panel_overlap = 0
     position = "left"
-    start = [ "clipboard", "workspaces", "mpvpaper", "bar" ]
+    start = [ "clipboard", "workspaces", "bar" ]
 
         [[bar.default.capsule_group]]
         accordion = false
@@ -95,13 +95,14 @@ widget_order = [
         background_opacity = 0.0
         background_radius = 12.0
         center_password_text = false
-        input_opacity = 0.80000000000000004
+        input_opacity = 0.8
         input_radius = 6.0
         layout = "regular"
         show_caps_lock = true
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -110,11 +111,11 @@ widget_order = [
     [lockscreen_widgets.widget."lockscreen-login-box@DP-2"]
     box_height = 196.0
     box_width = 810.0
-    cx = 640.0
-    cy = 538.0
+    cx = 1280.0
+    cy = 1076.0
     output = "DP-2"
-    placement_height = 720.0
-    placement_width = 1280.0
+    placement_height = 1440.0
+    placement_width = 2560.0
     rotation = 0.0
     type = "login_box"
 
@@ -130,6 +131,7 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -151,13 +153,14 @@ widget_order = [
         background_opacity = 0.0
         background_radius = 12.0
         center_password_text = false
-        input_opacity = 0.84999999999999998
+        input_opacity = 0.85
         input_radius = 6.0
         layout = "regular"
         show_caps_lock = true
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
         show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
@@ -177,7 +180,7 @@ widget_order = [
         [lockscreen_widgets.widget.lockscreen-widget-0000000000000001.settings]
         background = false
         background_color = "surface"
-        background_opacity = 0.80000000000000004
+        background_opacity = 0.8
         background_padding = 10
         background_radius = 12
         center_text = false
@@ -239,7 +242,7 @@ widget_order = [
         [lockscreen_widgets.widget.lockscreen-widget-0000000000000005.settings]
         background = false
         background_color = "surface"
-        background_opacity = 0.80000000000000004
+        background_opacity = 0.8
         background_padding = 10
         background_radius = 12
         center_text = false
@@ -255,9 +258,13 @@ widget_order = [
 enabled = true
 
 [notification]
-background_opacity = 0.89999997988343239
+background_opacity = 0.8999999798834324
 offset_x = 30
 offset_y = 20
+
+[plugin_settings."noctalia/bitwarden"]
+gen_special = true
+server_url = "https://vault.bitwarden.eu"
 
 [plugin_settings."noctalia/mpvpaper"]
 video_directory = "/home/tobia/Videos/Wallpapers"
@@ -269,7 +276,13 @@ auto_generate = false
 auto_check_hours = 24
 
 [plugins]
-enabled = [ "yuuto/arch-updater", "noctalia/mpvpaper", "cleboost/zed-provider", "noctalia/wallpaper_depth" ]
+enabled = [
+    "yuuto/arch-updater",
+    "noctalia/mpvpaper",
+    "cleboost/zed-provider",
+    "noctalia/wallpaper_depth",
+    "noctalia/bitwarden"
+]
 
 [shell]
 app_icon_color = "on_secondary"
@@ -306,22 +319,23 @@ wallpaper_scheme = "m3-tonal-spot"
 
 [wallpaper]
 directory = "/home/tobia/Pictures/wallpapers"
+fill_color = "surface"
 transition_on_startup = true
 
     [wallpaper.default]
-    path = "/home/tobia/Pictures/wallpapers/1028034.jpg"
+    path = "/home/tobia/Pictures/wallpapers/m.png"
 
     [wallpaper.last]
-    path = "/home/tobia/Pictures/wallpapers/1028034.jpg"
+    path = "/home/tobia/Pictures/wallpapers/m.png"
 
     [wallpaper.monitors.DP-1]
-    path = "/home/tobia/Pictures/wallpapers/1028034.jpg"
+    path = "/home/tobia/Pictures/wallpapers/m.png"
 
     [wallpaper.monitors.DP-2]
-    path = "/home/tobia/Pictures/wallpapers/115077-2560x1440-desktop-hd-outer-wilds-background.jpg"
+    path = "/home/tobia/Pictures/wallpapers/1007089 (copy 1).jpg"
 
     [wallpaper.monitors.eDP-1]
-    path = "/home/tobia/Pictures/wallpapers/1028034.jpg"
+    path = "/home/tobia/Pictures/wallpapers/m.png"
 
 [widget.audio_visualizer]
 width = 97
@@ -335,9 +349,6 @@ max_length = 123
     [widget.media.actions]
     scroll_down = "none"
     scroll_up = "none"
-
-[widget.mpvpaper]
-type = "noctalia/mpvpaper:mpvpaper"
 
 [widget.widget]
 type = "yuuto/arch-updater:widget"

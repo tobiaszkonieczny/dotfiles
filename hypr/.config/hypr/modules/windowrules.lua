@@ -14,7 +14,7 @@ hl.window_rule({
 
 hl.window_rule({
     name              = "focus_on_activate",
-    match             = { class = "^(code-oss|zen|discord|dev.zed.Zed|spotifast)$" },
+    match             = { class = "^(code-oss|zen|discord|dev.zed.Zed|spotifast|helium)$" },
     focus_on_activate = true,
 })
 
@@ -23,6 +23,8 @@ hl.window_rule({
     match   = { class = "^(Caprine)$" },
     opacity = "0.75",
 })
+
+
 
 
 

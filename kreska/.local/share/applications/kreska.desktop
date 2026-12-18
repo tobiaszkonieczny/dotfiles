@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=kreska
+GenericName=Image upscaler and dither
+Comment=Upscale images and turn them into dither, ASCII or line art
+Exec=/home/tobia/.cargo/bin/kreska %f
+Icon=kreska
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;
+StartupWMClass=kreska
+Keywords=dither;ascii;upscale;pixel;

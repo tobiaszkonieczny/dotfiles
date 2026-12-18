@@ -235,7 +235,7 @@ def apply(path, kind, rgb, persistent):
             send_dock(path, *rgb[:3], level=rgb[3] if len(rgb) > 3 else 4)
         elif kind == "wired":
             send_wired(path, *rgb)
-        elif persistent:
+        elif persistent and load_config()["keyboard_live"] < 0.5:
             # The keyboard blanks while the 27-report profile (~0.5 s) is uploaded:
             # cover it with the instant live color (lasts ~1 s), then once more at the end.
             write_reports(path, [build_live(*rgb)])
@@ -282,6 +282,12 @@ DEFAULTS = {
     # Per device. gamma: LEDs are linear, screen colors are sRGB, without it colors look
     # whitish. red/green/blue: white balance gains, blue LEDs are the strongest so colors
     # drift towards blue/purple. Calibrate with `leobog-rgb test ffffff`.
+    # Per device brightness relative to the global brightness (hotkeys change the global one)
+    # 1 = dongle: re-send the live color every 0.7 s (needs the hold daemon) instead of
+    # uploading the profile; the ~0.5 s profile upload drops key presses. May cost battery.
+    "keyboard_live": 0.0,
+    "keyboard_brightness": 1.0,
+    "dock_brightness": 1.0,
     "keyboard_saturation": 1.0,  # per device, multiplied with saturation
     "keyboard_gamma": 2.2,
     "keyboard_blue_gamma": 0.0,  # 0 = same as keyboard_gamma
@@ -440,7 +446,7 @@ def to_led(rgb, cfg, kind):
     if max(corrected) > 0:
         norm = max(plain) / max(corrected)
         gains = [g * norm for g in gains]
-    brightness = max(0.0, min(100.0, cfg["brightness"]))
+    brightness = max(0.0, min(100.0, cfg["brightness"] * cfg[f"{dev}_brightness"]))
     if dev == "dock":
         # full color values + hardware level as a 4th element, see dock_level()
         dim = max(0.0, min(1.0, cfg["dock_dim"]))
@@ -495,7 +501,8 @@ def hold_loop(interval):
     """Keep the color from STATE_FILE on the keyboard, cheaply.
 
     - cable (wired mode): colors are live only (expire after ~1 s), re-send every tick
-    - dongle: write the profile once whenever the color or connection changes, then idle
+    - dongle: write the profile once whenever the color or connection changes, then idle;
+      with keyboard_live = 1 re-send the live color every tick instead (no profile uploads)
     Re-reads the state file and the device on every tick, so `leobog-rgb save`
     and dongle/cable switches are followed.
     """
@@ -508,8 +515,8 @@ def hold_loop(interval):
             rgb = to_led(color, cfg, kind)
             seen[kind] = (path, rgb)
             try:
-                if kind == "wired":
-                    apply(path, kind, rgb, persistent=False)
+                if kind == "wired" or (kind == "dongle" and cfg["keyboard_live"] >= 0.5):
+                    apply(path, kind, rgb, persistent=False)  # live colors expire after ~1 s
                 elif last_sent(kind) != sent_signature(path, rgb):
                     if kind == "dongle" and "dongle" not in last:
                         time.sleep(1.0)  # let the keyboard settle after a cable unplug
